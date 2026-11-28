@@ -1,4 +1,12 @@
-# cydantic
+<p align="center"><img src="docs/assets/banner.png" alt="cydantic: Generate JSON schemas and validate data with Pydantic models in your terminal" width="880"></p>
+
+<p align="center"><strong>Generate JSON schemas and validate data with Pydantic models in your terminal</strong></p>
+
+<p align="center"><a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/python-cydantic" alt="License"></a> <a href="https://github.com/conao3/python-cydantic/stargazers"><img src="https://img.shields.io/github/stars/conao3/python-cydantic?style=flat" alt="GitHub stars"></a></p>
+
+<p align="center"><a href="#installation">Installation</a> | <a href="#quick-start">Quick Start</a> | <a href="#command-reference">Command Reference</a> | <a href="#license">License</a></p>
+
+<h1>cydantic</h1>
 
 A lightweight CLI tool for working with Pydantic models. Generate JSON schemas and validate data directly from the command line.
 
