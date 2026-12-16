@@ -13,7 +13,7 @@ A lightweight CLI tool for working with Pydantic models. Generate JSON schemas a
 ## Features
 
 - **Schema Generation**: Export JSON schemas from Pydantic models
-- **Data Validation**: Validate JSON/YAML input against Pydantic models
+- **Data Validation**: Validate JSON or YAML from a file or standard input against Pydantic models
 - **Multiple Formats**: Output in JSON or YAML format
 
 ## Installation
@@ -87,7 +87,7 @@ type: object
 
 ### Validate Input Data
 
-Validate a JSON or YAML file against your schema:
+Validate a UTF-8 JSON or YAML file against your schema:
 
 ```bash
 $ cydantic validate -s sample/schema01.py -f yaml -i sample/inpt01.json
@@ -99,15 +99,24 @@ age: 18
 name: conao3
 ```
 
-Validation errors are reported with detailed messages:
+To read from a pipe, use `--stdin` instead of `--input`:
 
 ```bash
-$ cydantic validate -s sample/schema01.py -f yaml -i sample/inpt03.json
-pydantic_core._pydantic_core.ValidationError: 1 validation error for Model
-age
-  Input should be a valid integer, unable to parse string as an integer [type=int_parsing, input_value='Unknown', input_type=str]
-    For further information visit https://errors.pydantic.dev/2.5/v/int_parsing
+printf '%s\n' '{"name":"conao3","age":18}' |
+  cydantic validate -s sample/schema01.py --stdin --input-format json
 ```
+
+By default, validation tries JSON first, then YAML. Use `--input-format json`
+to prevent fallback to YAML, or `--input-format yaml` to always use YAML.
+This option is independent of the output format (`--format`).
+
+Input and validation errors go to standard error (exit status 1), so standard
+output is still safe to pipe to another command. For example, the invalid age
+in `sample/inpt03.json` is reported under `age` with Pydantic's `int_parsing`
+error. CLI usage errors have exit status 2.
+
+Only use trusted Python schema files: both commands execute the file to load
+its model.
 
 ## Command Reference
 
@@ -120,6 +129,7 @@ Generate a JSON schema from a Pydantic model.
 | `-s, --schema` | Path to Python file containing the model (required) |
 | `-m, --model` | Model class name (default: `Model`) |
 | `-f, --format` | Output format: `json` or `yaml` (default: `json`) |
+| `-t, --type` | Schema type: `jsonschema` (the only supported type) |
 
 ### validate
 
@@ -129,13 +139,25 @@ Validate input data against a Pydantic model.
 |--------|-------------|
 | `-s, --schema` | Path to Python file containing the model (required) |
 | `-m, --model` | Model class name (default: `Model`) |
-| `-i, --input` | Path to input file in JSON or YAML format (required) |
+| `-i, --input` | Read a UTF-8 file (use exactly one of `--input` or `--stdin`) |
+| `--stdin` | Read standard input instead of a file |
+| `--input-format` | Input parser: `auto`, `json`, or `yaml` (default: `auto`) |
 | `-f, --format` | Output format: `json` or `yaml` (default: `json`) |
 
 ## Requirements
 
 - Python 3.12+
 - Pydantic 2.x
+
+## Tests
+
+After installing the project and its dependencies, run the test suite:
+
+```bash
+poetry run python -m unittest discover -s tests -v
+```
+
+The tests use local fixtures and do not require network access.
 
 ## License
 
