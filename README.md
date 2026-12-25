@@ -110,8 +110,8 @@ By default, validation tries JSON first, then YAML. Use `--input-format json`
 to prevent fallback to YAML, or `--input-format yaml` to always use YAML.
 This option is independent of the output format (`--format`).
 
-Input and validation errors go to standard error (exit status 1), so standard
-output is still safe to pipe to another command. For example, the invalid age
+Input, validation, and output errors go to standard error (exit status 1), so
+standard output is still safe to pipe to another command. For example, the invalid age
 in `sample/inpt03.json` is reported under `age` with Pydantic's `int_parsing`
 error. CLI usage errors have exit status 2.
 

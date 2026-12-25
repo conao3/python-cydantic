@@ -76,7 +76,7 @@ def _read_input(args: argparse.Namespace) -> Any:
     source = 'stdin' if use_stdin else repr(args.input)
     try:
         content = (
-            sys.stdin.read()
+            sys.stdin.read().removeprefix('\ufeff')
             if use_stdin
             else pathlib.Path(args.input).read_text(encoding='utf-8-sig')
         )
@@ -86,22 +86,32 @@ def _read_input(args: argparse.Namespace) -> Any:
         if input_format == 'yaml':
             return yaml.safe_load(content)
         return load_json_or_yaml(content)
-    except (OSError, UnicodeError, json.JSONDecodeError, yaml.YAMLError) as error:
+    except Exception as error:
+        # PyYAML constructors leak ValueError, KeyError and AttributeError.
         raise CydanticError(f'Cannot read input from {source}: {error}') from error
+
+
+def _write_output(obj: object, format: str) -> None:
+    try:
+        print(output_object(obj, format))
+    except (TypeError, ValueError, RecursionError, yaml.YAMLError) as error:
+        raise CydanticError(f'Cannot write {format} output: {error}') from error
 
 
 def command_validate(args: argparse.Namespace) -> None:
     model = _load_model(args.schema, args.model)
     obj = model.model_validate(_read_input(args))
-    result = output_object(obj.model_dump(mode='json', by_alias=True), args.format)
-    print(result)
+    try:
+        data = obj.model_dump(mode='json', by_alias=True)
+    except ValueError as error:
+        raise CydanticError(f'Cannot write {args.format} output: {error}') from error
+    _write_output(data, args.format)
 
 
 def command_generate(args: argparse.Namespace) -> None:
     model = _load_model(args.schema, args.model)
     model_schema = model.model_json_schema(by_alias=True)
-    result = output_object(model_schema, args.format)
-    print(result)
+    _write_output(model_schema, args.format)
 
 
 def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:

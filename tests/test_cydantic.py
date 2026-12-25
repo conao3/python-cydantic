@@ -22,6 +22,7 @@ class CydanticTests(unittest.TestCase):
         self.schema = self.write_text(
             'test schema.py',
             """
+            from typing import Any
             from pydantic import BaseModel, Field, RootModel
 
             class Model(BaseModel):
@@ -32,6 +33,9 @@ class CydanticTests(unittest.TestCase):
                 pass
 
             class Text(RootModel[str]):
+                pass
+
+            class Anything(RootModel[Any]):
                 pass
 
             NotModel = 123
@@ -139,6 +143,73 @@ class CydanticTests(unittest.TestCase):
             input='名前: [',
         )
         self.assert_failure(result, 'Cannot read input from stdin', 'line 1')
+
+    def test_unparsable_scalars_report_an_input_error(self):
+        for content in (
+            '2024-13-45',
+            '!!timestamp "invalid"',
+            '!!bool "invalid"',
+            '!!int "invalid"',
+            '9' * 5000,
+            '[' * 100000,
+        ):
+            with self.subTest(content=content[:30]):
+                result = self.cli(
+                    'validate',
+                    '-s',
+                    str(self.schema),
+                    '-m',
+                    'Anything',
+                    '--stdin',
+                    input=content,
+                )
+                self.assert_failure(result, 'Cannot read input from stdin')
+
+    def test_stdin_accepts_utf8_bom_in_every_input_format(self):
+        for input_format in ('auto', 'json', 'yaml'):
+            with self.subTest(input_format=input_format):
+                result = self.cli(
+                    'validate',
+                    '-s',
+                    str(self.schema),
+                    '--stdin',
+                    '--input-format',
+                    input_format,
+                    input='\ufeff{"名前": "雪"}',
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout), {'名前': '雪', 'age': 20})
+
+    def test_unserializable_data_reports_an_output_error(self):
+        for content in ('&a [*a]', '!!binary /w==', r'"\ud800"'):
+            with self.subTest(content=content):
+                result = self.cli(
+                    'validate',
+                    '-s',
+                    str(self.schema),
+                    '-m',
+                    'Anything',
+                    '--stdin',
+                    input=content,
+                )
+                self.assert_failure(result, 'Cannot write json output')
+
+    def test_unserializable_schema_reports_an_output_error(self):
+        schema = self.write_text(
+            'extra schema.py',
+            """
+            from pydantic import BaseModel, ConfigDict
+
+            class Model(BaseModel):
+                model_config = ConfigDict(json_schema_extra={'example': object()})
+            """,
+        )
+        for output_format in ('json', 'yaml'):
+            with self.subTest(output_format=output_format):
+                self.assert_failure(
+                    self.cli('generate', '-s', str(schema), '-f', output_format),
+                    f'Cannot write {output_format} output',
+                )
 
     def test_pydantic_validation_error_keeps_details_and_stderr(self):
         result = self.cli(
