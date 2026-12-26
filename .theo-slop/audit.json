@@ -1,0 +1,44 @@
+{
+  "base": "370fdf3ea35eef2f609897a9f9706a5ec954bb79",
+  "stage": 1,
+  "findings": [
+    {
+      "id": "A1",
+      "kind": "bug",
+      "severity": "high",
+      "location": "src/cydantic/main.py:25-34",
+      "title": "Schema reload can execute stale bytecode",
+      "reproduction": "Write a BaseModel named Model with x: int = 1 to m.py. Set mtime to 1700000000, call load_module_from_path, replace 1 with 2, restore the same mtime and load again with bytecode caching enabled.",
+      "evidence": "Model().x was 1 on both loads. Timestamp caches compare whole seconds and file size. A rapid equal-length edit can silently validate against the old schema. Test fresh source loading with an existing pyc. The rollback test at tests/test_cydantic.py:320 changes file size."
+    },
+    {
+      "id": "A2",
+      "kind": "bug",
+      "severity": "high",
+      "location": "src/cydantic/main.py:80-89,126-131",
+      "title": "Malformed UTF-8 on stdin can pass the gate",
+      "reproduction": "On Linux with UTF-8 surrogateescape stdin, pipe bytes b'{\"result\":\"incompatible\",\"counterexample\":{},\"other\":\"\\xff\"}' to verify-counterexamples --stdin --leanpact with sample/schema01.py for both models. Also try validate --stdin --input-format json -s sample/schema01.py with b'{\"extra\":\"\\xff\"}'.",
+      "evidence": "Both exited 0. The gate returned compatible. Text stdin preserves the bad byte as a surrogate and the affected field is discarded. File input decodes strictly. Check for input errors before replay or validation, with exits 2 and 1 respectively."
+    },
+    {
+      "id": "A3",
+      "kind": "bug",
+      "severity": "medium",
+      "location": "src/cydantic/main.py:86-87",
+      "title": "Explicit JSON accepts nonstandard constants",
+      "reproduction": "Run validate -s sample/schema01.py --stdin --input-format json with {\"extra\":NaN}.",
+      "evidence": "Exit 0 with model defaults. json.loads accepts NaN and signed infinities by default. The gate rejects NaN with Case 0. Check strict constant rejection in explicit JSON mode independently of auto fallback."
+    },
+    {
+      "id": "A4",
+      "kind": "dead_code",
+      "severity": "low",
+      "location": "src/cydantic/schema_gate.py:46-67",
+      "title": "Final missing-key error is unreachable for a validated report",
+      "reproduction": "Trace the loop with the counterexample last, including an escaped key spelling.",
+      "evidence": "The first parse requires the member and rejects duplicates. The second decoder walks exactly the top-level member count with the same string decoding. It must return the slice before the final raise. Consider documenting the invariant with an assertion. Keep the raw slice for numeric fidelity and member order."
+    }
+  ],
+  "test_purge": [],
+  "sleep_findings": []
+}

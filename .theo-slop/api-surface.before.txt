@@ -1,0 +1,88 @@
+cydantic 0.1.0 | package root empty | console cydantic = cydantic.main:main
+
+cydantic.main
+class CydanticError(Exception)
+load_module_from_path(path: str) -> module
+load_json_or_yaml(content: str) -> Any
+output_object(obj: object, format: str) -> str
+command_validate(args: argparse.Namespace) -> None
+command_generate(args: argparse.Namespace) -> None
+command_export_schema(args: argparse.Namespace) -> None
+command_verify(args: argparse.Namespace) -> int
+parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]
+main() -> None
+
+cydantic.schema_gate
+canonical_json(value: object) -> str
+export_schema(model: type[pydantic.main.BaseModel]) -> str
+verify_counterexamples(old: type[pydantic.main.BaseModel], new: type[pydantic.main.BaseModel], documents: collections.abc.Iterable[str], *, leanpact: bool = False) -> dict[str, typing.Any]
+
+main also imports canonical_json, export_schema, verify_counterexamples from schema_gate.
+Defaults: model names Model, format json, input-format auto, type jsonschema.
+verify accepts repeated -i in order. compatible 0, breaking 1, inconclusive 2.
+Report: result, cases[{index, oldAccepted, newAccepted, oldErrors, newErrors}]
+Errors: type, loc, msg. Usage and gate input errors 2, validate/generate failures 1.
+
+usage: cydantic [-h]
+                {validate,generate,export-schema,verify-counterexamples} ...
+
+Generate JSON schemas and validate data with Pydantic models.
+
+positional arguments:
+  {validate,generate,export-schema,verify-counterexamples}
+    validate            validate input data
+    generate            generate a JSON schema
+    export-schema       export canonical Draft 2020-12 JSON Schema
+    verify-counterexamples
+                        replay JSON against old and new models
+
+options:
+  -h, --help            show this help message and exit
+
+usage: cydantic validate [-h] -s SCHEMA [-m MODEL] (-i INPUT | --stdin)
+                         [--input-format {auto,json,yaml}] [-f {json,yaml}]
+
+options:
+  -h, --help            show this help message and exit
+  -s SCHEMA, --schema SCHEMA
+  -m MODEL, --model MODEL
+  -i INPUT, --input INPUT
+                        read data from this UTF-8 file
+  --stdin               read data from standard input
+  --input-format {auto,json,yaml}
+                        parse as JSON, YAML, or try JSON first (default: auto)
+  -f {json,yaml}, --format {json,yaml}
+
+usage: cydantic generate [-h] -s SCHEMA [-m MODEL] [-t {jsonschema}]
+                         [-f {json,yaml}]
+
+options:
+  -h, --help            show this help message and exit
+  -s SCHEMA, --schema SCHEMA
+  -m MODEL, --model MODEL
+  -t {jsonschema}, --type {jsonschema}
+  -f {json,yaml}, --format {json,yaml}
+
+usage: cydantic export-schema [-h] -s SCHEMA [-m MODEL]
+
+options:
+  -h, --help            show this help message and exit
+  -s SCHEMA, --schema SCHEMA
+  -m MODEL, --model MODEL
+
+usage: cydantic verify-counterexamples [-h] --old-schema OLD_SCHEMA
+                                       --new-schema NEW_SCHEMA
+                                       [--old-model OLD_MODEL]
+                                       [--new-model NEW_MODEL]
+                                       (-i INPUT | --stdin) [--leanpact]
+
+options:
+  -h, --help            show this help message and exit
+  --old-schema OLD_SCHEMA
+  --new-schema NEW_SCHEMA
+  --old-model OLD_MODEL
+  --new-model NEW_MODEL
+  -i INPUT, --input INPUT
+                        JSON file (repeatable)
+  --stdin               read one JSON document
+  --leanpact            read leanpact check --json reports

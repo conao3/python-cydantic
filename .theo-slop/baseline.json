@@ -1,0 +1,48 @@
+{
+  "base": "370fdf3ea35eef2f609897a9f9706a5ec954bb79",
+  "python": "3.12.14",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "dependencies": {
+    "annotated-types": "0.8.0",
+    "pydantic": "2.14.4",
+    "pydantic-core": "2.50.5",
+    "pyyaml": "6.0.5",
+    "typing-extensions": "4.16.0",
+    "typing-inspection": "0.4.5"
+  },
+  "command": "PYTHONPATH=$PWD/src python -m unittest discover -s tests -v",
+  "measurement": "Fresh process per run, perf_counter_ns including startup and captured output",
+  "runs": [
+    {
+      "wall_ns": 6890874006,
+      "tests": 34,
+      "passed": 34,
+      "exit": 0
+    },
+    {
+      "wall_ns": 5691398893,
+      "tests": 34,
+      "passed": 34,
+      "exit": 0
+    },
+    {
+      "wall_ns": 4976060735,
+      "tests": 34,
+      "passed": 34,
+      "exit": 0
+    },
+    {
+      "wall_ns": 5711133116,
+      "tests": 34,
+      "passed": 34,
+      "exit": 0
+    },
+    {
+      "wall_ns": 6358706718,
+      "tests": 34,
+      "passed": 34,
+      "exit": 0
+    }
+  ],
+  "observed_flakes": []
+}
