@@ -12,6 +12,8 @@ import pydantic
 import yaml
 from pydantic_core import PydanticSerializationError
 
+from cydantic.schema_gate import canonical_json, export_schema, verify_counterexamples
+
 
 class CydanticError(Exception):
     """An expected CLI failure."""
@@ -114,6 +116,23 @@ def command_generate(args: argparse.Namespace) -> None:
     _write_output(model_schema, args.format)
 
 
+def command_export_schema(args: argparse.Namespace) -> None:
+    print(export_schema(_load_model(args.schema, args.model)))
+
+
+def command_verify(args: argparse.Namespace) -> int:
+    old = _load_model(args.old_schema, args.old_model)
+    new = _load_model(args.new_schema, args.new_model)
+    documents = (
+        [sys.stdin.read().removeprefix('\ufeff')]
+        if args.stdin
+        else (pathlib.Path(path).read_text(encoding='utf-8-sig') for path in args.input)
+    )
+    report = verify_counterexamples(old, new, documents, leanpact=args.leanpact)
+    print(canonical_json(report))
+    return {'compatible': 0, 'breaking': 1, 'inconclusive': 2}[report['result']]
+
+
 def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
     parser = argparse.ArgumentParser(
         description='Generate JSON schemas and validate data with Pydantic models.',
@@ -150,6 +169,30 @@ def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
         '-f', '--format', choices=['json', 'yaml'], default='json'
     )
 
+    export = subparsers.add_parser(
+        'export-schema', help='export canonical Draft 2020-12 JSON Schema'
+    )
+    export.set_defaults(handler=command_export_schema, error_status=2)
+    export.add_argument('-s', '--schema', required=True)
+    export.add_argument('-m', '--model', default='Model')
+
+    verify = subparsers.add_parser(
+        'verify-counterexamples', help='replay JSON against old and new models'
+    )
+    verify.set_defaults(handler=command_verify, error_status=2)
+    verify.add_argument('--old-schema', required=True)
+    verify.add_argument('--new-schema', required=True)
+    verify.add_argument('--old-model', default='Model')
+    verify.add_argument('--new-model', default='Model')
+    sources = verify.add_mutually_exclusive_group(required=True)
+    sources.add_argument(
+        '-i', '--input', action='append', help='JSON file (repeatable)'
+    )
+    sources.add_argument('--stdin', action='store_true', help='read one JSON document')
+    verify.add_argument(
+        '--leanpact', action='store_true', help='read leanpact check --json reports'
+    )
+
     return parser, parser.parse_args()
 
 
@@ -159,14 +202,22 @@ def main() -> None:
         parser.print_help()
         return
     try:
-        args.handler(args)
+        status = args.handler(args)
     except (
         CydanticError,
-        pydantic.ValidationError,
+        OSError,
+        ValueError,
+        TypeError,
+        RecursionError,
+        RuntimeError,
         pydantic.PydanticUserError,
         PydanticSerializationError,
     ) as error:
-        parser.exit(1, f'{parser.prog}: error: {error}\n')
+        parser.exit(
+            getattr(args, 'error_status', 1), f'{parser.prog}: error: {error}\n'
+        )
+    if status:
+        parser.exit(status)
 
 
 if __name__ == '__main__':

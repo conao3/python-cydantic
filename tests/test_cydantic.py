@@ -289,7 +289,9 @@ class CydanticTests(unittest.TestCase):
     def test_no_subcommand_still_shows_help(self):
         result = self.cli()
         self.assertEqual(result.returncode, 0)
-        self.assertIn('{validate,generate}', result.stdout)
+        self.assertIn(
+            '{validate,generate,export-schema,verify-counterexamples}', result.stdout
+        )
         self.assertEqual(result.stderr, '')
 
     def test_module_registration_supports_postponed_dataclass_annotations(self):
