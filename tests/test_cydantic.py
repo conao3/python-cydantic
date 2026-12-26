@@ -2,12 +2,14 @@ import argparse
 import contextlib
 import io
 import json
+import os
 import pathlib
 import subprocess
 import sys
 import tempfile
 import textwrap
 import unittest
+from unittest import mock
 
 import yaml
 
@@ -271,6 +273,34 @@ class CydanticTests(unittest.TestCase):
             'decode',
         )
 
+    def test_stdin_rejects_malformed_utf8_hidden_by_surrogateescape(self):
+        verify = ('verify-counterexamples', '--old-schema', str(self.schema))
+        verify += ('--new-schema', str(self.schema), '--stdin')
+        witness = '{"名前":"雪"}'
+        report = f'{{"result":"incompatible","counterexample":{witness}'
+        for args, content, returncode in (
+            (
+                ('validate', '-s', str(self.schema), '--stdin'),
+                witness[:-1],
+                1,
+            ),
+            ((*verify, '--leanpact'), report, 2),
+        ):
+            with self.subTest(command=args[0]):
+                result = subprocess.run(
+                    [sys.executable, '-m', 'cydantic.main', *args],
+                    cwd=self.directory,
+                    env={**os.environ, 'PYTHONIOENCODING': 'utf-8:surrogateescape'},
+                    input=content.encode() + b',"extra":"\xff"}',
+                    capture_output=True,
+                    timeout=10,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, returncode, result.stderr)
+                self.assertEqual(result.stdout, b'')
+                self.assertIn(b"can't decode byte 0xff", result.stderr)
+                self.assertNotIn(b'Traceback', result.stderr)
+
     def test_validate_requires_exactly_one_input_source(self):
         for extra in ((), ('--stdin', '-i', 'data.json')):
             with self.subTest(extra=extra):
@@ -330,6 +360,16 @@ class CydanticTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'reload failed'):
             load_module_from_path(str(other))
         self.assertIs(sys.modules[second.__name__], second)
+
+    def test_reload_ignores_stale_bytecode(self):
+        path = self.directory / 'reload.py'
+        with mock.patch.object(sys, 'dont_write_bytecode', False):
+            for value in (1, 2):
+                path.write_text(f'value = {value}', encoding='utf-8')
+                os.utime(path, (1700000000, 1700000000))
+                module = load_module_from_path(str(path))
+                self.addCleanup(sys.modules.pop, module.__name__, None)
+                self.assertEqual(module.value, value)
 
     def test_validate_helper_still_accepts_old_namespace(self):
         data = self.write_text('data.json', '{"名前": "雪"}')

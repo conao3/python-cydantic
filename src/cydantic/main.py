@@ -1,11 +1,12 @@
 import argparse
 import hashlib
+import importlib.machinery
 import importlib.util
 import json
 import os
 import pathlib
 import sys
-from types import ModuleType
+from types import CodeType, ModuleType
 from typing import Any
 
 import pydantic
@@ -19,6 +20,13 @@ class CydanticError(Exception):
     """An expected CLI failure."""
 
 
+class _UncachedSourceLoader(importlib.machinery.SourceFileLoader):
+    """Compile every load: bytecode can miss an edit with equal size and mtime."""
+
+    def get_code(self, fullname: str) -> CodeType:
+        return self.source_to_code(self.get_data(self.path), self.path)
+
+
 def load_module_from_path(path: str) -> ModuleType:
     absolute_path = pathlib.Path(path).absolute()
     name = '_cydantic_schema_' + hashlib.sha256(os.fsencode(absolute_path)).hexdigest()
@@ -26,6 +34,8 @@ def load_module_from_path(path: str) -> ModuleType:
     if spec is None or spec.loader is None:
         raise ImportError(f'Failed to load module from path: {path}')
 
+    if isinstance(spec.loader, importlib.machinery.SourceFileLoader):
+        spec.loader = _UncachedSourceLoader(name, spec.loader.path)
     module = importlib.util.module_from_spec(spec)
     previous = sys.modules.get(name)
     # Dataclasses and Pydantic can resolve annotations through sys.modules.
@@ -73,12 +83,18 @@ def _load_model(path: str, name: str) -> type[pydantic.BaseModel]:
     return model
 
 
+def _read_stdin() -> str:
+    # Some locales make stdin hide malformed bytes with surrogateescape.
+    data = sys.stdin.read().encode('utf-8', 'surrogateescape')
+    return data.decode('utf-8-sig')
+
+
 def _read_input(args: argparse.Namespace) -> Any:
     use_stdin = getattr(args, 'stdin', False)
     source = 'stdin' if use_stdin else repr(args.input)
     try:
         content = (
-            sys.stdin.read().removeprefix('\ufeff')
+            _read_stdin()
             if use_stdin
             else pathlib.Path(args.input).read_text(encoding='utf-8-sig')
         )
@@ -124,7 +140,7 @@ def command_verify(args: argparse.Namespace) -> int:
     old = _load_model(args.old_schema, args.old_model)
     new = _load_model(args.new_schema, args.new_model)
     documents = (
-        [sys.stdin.read().removeprefix('\ufeff')]
+        [_read_stdin()]
         if args.stdin
         else (pathlib.Path(path).read_text(encoding='utf-8-sig') for path in args.input)
     )
